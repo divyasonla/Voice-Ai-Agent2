@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voice-Based English Learning AI Assistant</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap");
+
+    :root {
+      --bg-a: #08111e;
+      --bg-b: #10243a;
+      --panel: rgba(9, 18, 32, 0.84);
+      --panel-solid: rgba(10, 18, 31, 0.98);
+      --text: #e7f0ff;
+      --muted: #9cb0cc;
+      --brand: #22d3ee;
+      --brand-2: #34d399;
+      --danger: #fb7185;
+      --border: rgba(156, 176, 204, 0.25);
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.48);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: "IBM Plex Sans", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(900px 500px at 12% -15%, rgba(34, 211, 238, 0.2), transparent 60%),
+        radial-gradient(1000px 550px at 95% -10%, rgba(52, 211, 153, 0.16), transparent 62%),
+        linear-gradient(150deg, var(--bg-a), var(--bg-b));
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: min(1050px, 100%);
+      min-height: calc(100vh - 40px);
+      border-radius: 22px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+    }
+
+    .top {
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(7, 13, 23, 0.96), rgba(7, 16, 29, 0.72));
+      display: grid;
+      gap: 10px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .title {
+      font-family: "Sora", sans-serif;
+      font-weight: 700;
+      font-size: clamp(1.02rem, 2.4vw, 1.38rem);
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .badge {
+      font-size: 0.82rem;
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      color: #baf6ff;
+      background: rgba(34, 211, 238, 0.1);
+      border-radius: 999px;
+      padding: 7px 11px;
+      white-space: nowrap;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stats {
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 11px 16px;
+      color: #b8c8e0;
+      font-size: 0.9rem;
+      background: rgba(7, 16, 29, 0.78);
+    }
+
+    .api-wrap {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    #apiKey {
+      flex: 1;
+      min-width: 200px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(10, 18, 33, 0.95);
+      color: var(--text);
+      outline: none;
+      font-size: 0.94rem;
+    }
+
+    #apiKey:focus,
+    #profileName:focus,
+    #profileLevel:focus,
+    #profileGoal:focus {
+      border-color: rgba(52, 211, 153, 0.62);
+      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2);
+    }
+
+    .chat-area {
+      padding: 16px;
+      display: flex;
+      overflow: hidden;
+    }
+
+    #chatBox {
+      width: 100%;
+      height: 100%;
+      overflow-y: auto;
+      background: var(--panel-solid);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scroll-behavior: smooth;
+    }
+
+    .message {
+      max-width: 92%;
+      border: 1px solid rgba(156, 176, 204, 0.2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      line-height: 1.45;
+      animation: fadeUp 0.22s ease;
+    }
+
+    .message-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-size: 0.76rem;
+      opacity: 0.88;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background: linear-gradient(145deg, rgba(18, 39, 68, 0.96), rgba(25, 60, 88, 0.9));
+    }
+
+    .message.ai {
+      align-self: flex-start;
+      background: linear-gradient(150deg, rgba(21, 45, 64, 0.95), rgba(12, 80, 82, 0.86));
+    }
+
+    .message.system {
+      align-self: center;
+      max-width: 100%;
+      text-align: center;
+      background: rgba(251, 113, 133, 0.11);
+      border-color: rgba(251, 113, 133, 0.35);
+      color: #ffd9df;
+    }
+
+    .bottom {
+      padding: 18px;
+      border-top: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(9, 17, 30, 0.56), rgba(8, 13, 24, 0.95));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #micBtn {
+      width: 108px;
+      height: 108px;
+      border: none;
+      border-radius: 999px;
+      font-size: 2.05rem;
+      color: #013529;
+      cursor: pointer;
+      background: radial-gradient(circle at 30% 28%, #e4fff7, #34d399 57%, #0f766e);
+      box-shadow: 0 12px 28px rgba(52, 211, 153, 0.45), inset 0 -12px 20px rgba(2, 56, 43, 0.34);
+      position: relative;
+      isolation: isolate;
+    }
+
+    #micBtn::after {
+      content: "";
+      position: absolute;
+      inset: -12px;
+      border-radius: 999px;
+      border: 2px solid rgba(52, 211, 153, 0.45);
+      opacity: 0;
+      z-index: -1;
+    }
+
+    #micBtn.listening {
+      animation: floatMic 1.2s infinite ease-in-out;
+    }
+
+    #micBtn.listening::after {
+      animation: pulseRing 1.2s infinite ease-out;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+      max-width: 680px;
+    }
+
+    .pill {
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(8, 17, 29, 0.88);
+      color: var(--muted);
+      padding: 8px 12px;
+      font-size: 0.84rem;
+    }
+
+    button {
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+      background: rgba(15, 29, 49, 0.88);
+      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+      font-family: "IBM Plex Sans", sans-serif;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    .voice-toggle {
+      background: rgba(52, 211, 153, 0.12);
+      border-color: rgba(52, 211, 153, 0.38);
+      color: #c7ffeb;
+    }
+
+    .voice-toggle.off {
+      background: rgba(251, 113, 133, 0.12);
+      border-color: rgba(251, 113, 133, 0.4);
+      color: #ffdbe1;
+    }
+
+    .btn-neutral {
+      border-color: rgba(156, 176, 204, 0.35);
+      background: rgba(17, 33, 54, 0.9);
+    }
+
+    .btn-danger {
+      border-color: rgba(251, 113, 133, 0.45);
+      background: rgba(79, 21, 35, 0.72);
+      color: #ffe4e8;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 30;
+    }
+
+    .modal.active {
+      display: flex;
+    }
+
+    .modal-card {
+      width: min(470px, 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: #0a1628;
+      box-shadow: var(--shadow);
+      padding: 16px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .modal-card h2 {
+      font-family: "Sora", sans-serif;
+      font-size: 1.1rem;
+    }
+
+    .modal-card p {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .field {
+      display: grid;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 0.85rem;
+      color: #d8e4f8;
+    }
+
+    .field input,
+    .field select {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: rgba(10, 20, 36, 0.94);
+      color: var(--text);
+      padding: 10px;
+      outline: none;
+      font-size: 0.92rem;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+
+    @keyframes pulseRing {
+      0% {
+        transform: scale(0.9);
+        opacity: 0.72;
+      }
+      100% {
+        transform: scale(1.22);
+        opacity: 0;
+      }
+    }
+
+    @keyframes floatMic {
+      0%,
+      100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 768px) {
+      body { padding: 8px; }
+      .app {
+        min-height: calc(100vh - 16px);
+        border-radius: 16px;
+      }
+      .top,
+      .chat-area,
+      .bottom { padding: 12px; }
+      #micBtn {
+        width: 92px;
+        height: 92px;
+      }
+      .stats { font-size: 0.84rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <div class="row">
+        <div>
+          <h1 class="title">Voice-Based English Learning AI Assistant</h1>
+          <p class="subtitle">Speak in English only. No keyboard chat input is used.</p>
+        </div>
+        <span id="profileBadge" class="badge">Guest | Beginner</span>
+      </div>
+      <div class="row">
+        <div class="controls">
+          <button id="voiceToggle" class="voice-toggle" type="button" aria-pressed="true">Voice Output: ON</button>
+          <button id="editProfileBtn" class="btn-neutral" type="button">Edit Profile</button>
+          <button id="clearHistoryBtn" class="btn-danger" type="button">Clear History</button>
+          <span id="status" class="pill">Status: Idle</span>
+        </div>
+      </div>
+      <div class="api-wrap">
+        <input id="apiKey" type="password" placeholder="Enter OpenAI API key (sk-...)" autocomplete="off" aria-label="OpenAI API key">
+      </div>
+    </header>
+
+    <section id="statsBar" class="stats">Sessions: 0 | Messages Spoken: 0 | Words Practiced: 0</section>
+
+    <section class="chat-area">
+      <div id="chatBox" aria-live="polite"></div>
+    </section>
+
+    <footer class="bottom">
+      <button id="micBtn" type="button" aria-label="Tap to start listening">🎤</button>
+      <p class="hint">Tap the microphone, ask in English, and get a concise tutor response. Longer answers are provided for deeper academic and technical doubts.</p>
+    </footer>
+  </main>
+
+  <div id="profileModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+    <div class="modal-card">
+      <h2 id="profileTitle">Setup Your Learning Profile</h2>
+      <p>Tell the assistant about you for personalized guidance.</p>
+      <div class="field">
+        <label for="profileName">What is your name?</label>
+        <input id="profileName" type="text" placeholder="Your name">
+      </div>
+      <div class="field">
+        <label for="profileLevel">What is your English level?</label>
+        <select id="profileLevel">
+          <option value="Beginner">Beginner</option>
+          <option value="Intermediate">Intermediate</option>
+          <option value="Advanced">Advanced</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="profileGoal">What is your goal?</label>
+        <select id="profileGoal">
+          <option value="Improve Speaking">Improve Speaking</option>
+          <option value="Clear Doubts">Clear Doubts</option>
+          <option value="Exam Preparation">Exam Preparation</option>
+          <option value="General Practice">General Practice</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button id="saveProfileBtn" class="voice-toggle" type="button">Save Profile</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const HISTORY_KEY = "voice_ai_history";
+    const PROFILE_KEY = "user_profile";
+    const STATS_KEY = "voice_ai_stats";
+
+    const REQUIRED_SYSTEM_PROMPT = "You are an English-only AI tutor for students. You ONLY understand and respond in English. If the user speaks in any other language, politely ask them to speak in English. Correct grammar mistakes, help with pronunciation tips, solve academic and technical doubts. Keep responses clear, simple and encouraging for students. Address the student by their name if you know it. Remember their skill level and adjust your responses accordingly.";
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    const apiKeyInput = document.getElementById("apiKey");
+    const chatBox = document.getElementById("chatBox");
+    const statusEl = document.getElementById("status");
+    const micBtn = document.getElementById("micBtn");
+    const voiceToggleBtn = document.getElementById("voiceToggle");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+    const editProfileBtn = document.getElementById("editProfileBtn");
+    const statsBar = document.getElementById("statsBar");
+    const profileBadge = document.getElementById("profileBadge");
+
+    const profileModal = document.getElementById("profileModal");
+    const profileNameInput = document.getElementById("profileName");
+    const profileLevelInput = document.getElementById("profileLevel");
+    const profileGoalInput = document.getElementById("profileGoal");
+    const saveProfileBtn = document.getElementById("saveProfileBtn");
+
+    let recognition = null;
+    let isListening = false;
+    let isSpeaking = false;
+    let voiceOutputEnabled = true;
+
+    let userProfile = {
+      name: "Student",
+      level: "Beginner",
+      goal: "General Practice"
+    };
+
+    let stats = {
+      sessions: 0,
+      messagesSpoken: 0,
+      wordsPracticed: 0
+    };
+
+    let chatHistory = [];
+
+    function escapeHtml(input) {
+      return String(input)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function getNowLabel(timestamp) {
+      const d = timestamp ? new Date(timestamp) : new Date();
+      const h = String(d.getHours()).padStart(2, "0");
+      const m = String(d.getMinutes()).padStart(2, "0");
+      return h + ":" + m;
+    }
+
+    function safeParse(raw, fallback) {
+      try {
+        const parsed = JSON.parse(raw);
+        return parsed == null ? fallback : parsed;
+      } catch (_e) {
+        return fallback;
+      }
+    }
+
+    function saveHistory() {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(chatHistory));
+    }
+
+    function saveProfile() {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(userProfile));
+    }
+
+    function saveStats() {
+      localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    }
+
+    function renderStats() {
+      statsBar.textContent = "Sessions: " + stats.sessions + " | Messages Spoken: " + stats.messagesSpoken + " | Words Practiced: " + stats.wordsPracticed;
+    }
+
+    function renderProfileBadge() {
+      profileBadge.textContent = userProfile.name + " | " + userProfile.level;
+    }
+
+    function setStatus(text, variant) {
+      statusEl.textContent = "Status: " + text;
+      statusEl.style.borderColor = "var(--border)";
+      statusEl.style.color = "var(--muted)";
+
+      if (variant === "listening") {
+        statusEl.style.borderColor = "rgba(52, 211, 153, 0.52)";
+        statusEl.style.color = "#c8ffe8";
+      }
+      if (variant === "processing") {
+        statusEl.style.borderColor = "rgba(34, 211, 238, 0.52)";
+        statusEl.style.color = "#d1f8ff";
+      }
+      if (variant === "speaking") {
+        statusEl.style.borderColor = "rgba(251, 191, 36, 0.55)";
+        statusEl.style.color = "#fff1bf";
+      }
+      if (variant === "error") {
+        statusEl.style.borderColor = "rgba(251, 113, 133, 0.58)";
+        statusEl.style.color = "#ffd9df";
+      }
+    }
+
+    function updateMicUi() {
+      if (isListening) {
+        micBtn.classList.add("listening");
+        micBtn.textContent = "⏹";
+        micBtn.setAttribute("aria-label", "Tap to stop listening");
+      } else {
+        micBtn.classList.remove("listening");
+        micBtn.textContent = "🎤";
+        micBtn.setAttribute("aria-label", "Tap to start listening");
+      }
+    }
+
+    function addMessage(role, text, timestamp, persist) {
+      const timeValue = timestamp || Date.now();
+      const msg = document.createElement("div");
+      msg.className = "message " + role;
+
+      const roleLabel = role === "user" ? "You said" : role === "ai" ? "AI Tutor" : "System";
+      msg.innerHTML = "<div class=\"message-head\"><span>" + roleLabel + "</span><span>" + getNowLabel(timeValue) + "</span></div><div>" + escapeHtml(text) + "</div>";
+
+      chatBox.appendChild(msg);
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      if (persist) {
+        chatHistory.push({ role: role, text: text, timestamp: timeValue });
+        saveHistory();
+      }
+    }
+
+    function clearChatUI() {
+      chatBox.innerHTML = "";
+    }
+
+    function openProfileModal(prefill) {
+      if (prefill) {
+        profileNameInput.value = userProfile.name;
+        profileLevelInput.value = userProfile.level;
+        profileGoalInput.value = userProfile.goal;
+      }
+      profileModal.classList.add("active");
+    }
+
+    function closeProfileModal() {
+      profileModal.classList.remove("active");
+    }
+
+    function countWords(text) {
+      const parts = text.trim().split(/\s+/).filter(Boolean);
+      return parts.length;
+    }
+
+    function detectLanguageCode(text) {
+      const value = (text || "").trim();
+      if (!value) {
+        return "en";
+      }
+
+      if (/[\u0900-\u097F]/.test(value)) {
+        return "hi";
+      }
+
+      const lowered = value.toLowerCase();
+      const hindiMarkers = ["kya", "kaise", "kyun", "mujhe", "aap", "tum", "mera", "namaste", "nahi", "hai"];
+      const englishMarkers = ["the", "is", "are", "can", "please", "what", "how", "why", "explain", "help"];
+
+      let hindiHits = 0;
+      let englishHits = 0;
+
+      for (const marker of hindiMarkers) {
+        if (new RegExp("\\b" + marker + "\\b").test(lowered)) {
+          hindiHits += 1;
+        }
+      }
+
+      for (const marker of englishMarkers) {
+        if (new RegExp("\\b" + marker + "\\b").test(lowered)) {
+          englishHits += 1;
+        }
+      }
+
+      if (hindiHits >= 2 && hindiHits > englishHits) {
+        return "hi";
+      }
+
+      if (!/[a-z]/.test(lowered)) {
+        return "unknown";
+      }
+
+      return "en";
+    }
+
+    function buildSystemPrompt() {
+      return REQUIRED_SYSTEM_PROMPT + " Student profile: Name: " + userProfile.name + ". Level: " + userProfile.level + ". Goal: " + userProfile.goal + ". Always personalize your response using this profile. Keep regular conversation answers concise in 3-4 sentences. You may answer with more detail for academic and technical doubts.";
+    }
+
+    function getContextMessages(userInput) {
+      const recent = chatHistory
+        .filter((item) => item.role === "user" || item.role === "ai")
+        .slice(-10)
+        .map((item) => ({
+          role: item.role === "ai" ? "assistant" : "user",
+          content: item.text
+        }));
+
+      return [
+        { role: "system", content: buildSystemPrompt() },
+        ...recent,
+        { role: "user", content: userInput }
+      ];
+    }
+
+    async function askOpenAI(userInput) {
+      const key = apiKeyInput.value.trim();
+      if (!key) {
+        throw new Error("Please enter your OpenAI API key first.");
+      }
+
+      const payload = {
+        model: "gpt-3.5-turbo",
+        messages: getContextMessages(userInput),
+        temperature: 0.6,
+        max_tokens: 360
+      };
+
+      const response = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + key
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        let details = "";
+        try {
+          const json = await response.json();
+          details = json && json.error && json.error.message ? json.error.message : "";
+        } catch (_e) {
+          details = "";
+        }
+        throw new Error(details || ("OpenAI request failed with status " + response.status + "."));
+      }
+
+      const data = await response.json();
+      const content = data && data.choices && data.choices[0] && data.choices[0].message
+        ? data.choices[0].message.content
+        : "I could not generate a response right now.";
+
+      return String(content).trim();
+    }
+
+    function speak(text) {
+      return new Promise((resolve) => {
+        if (!voiceOutputEnabled || !window.speechSynthesis) {
+          resolve();
+          return;
+        }
+
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = "en-US";
+        utterance.rate = 1;
+        utterance.pitch = 1;
+
+        isSpeaking = true;
+        setStatus("Speaking...", "speaking");
+
+        utterance.onend = function () {
+          isSpeaking = false;
+          if (!isListening) {
+            setStatus("Idle", "idle");
+          }
+          resolve();
+        };
+
+        utterance.onerror = function () {
+          isSpeaking = false;
+          if (!isListening) {
+            setStatus("Idle", "idle");
+          }
+          resolve();
+        };
+
+        window.speechSynthesis.speak(utterance);
+      });
+    }
+
+    async function handleTranscript(transcript) {
+      const spoken = transcript.trim();
+      if (!spoken) {
+        setStatus("Idle", "idle");
+        return;
+      }
+
+      addMessage("user", spoken, Date.now(), true);
+      stats.messagesSpoken += 1;
+      stats.wordsPracticed += countWords(spoken);
+      saveStats();
+      renderStats();
+
+      const langCode = detectLanguageCode(spoken);
+      if (langCode !== "en") {
+        const warn = "I only understand English. Please speak in English.";
+        addMessage("system", warn, Date.now(), true);
+        setStatus("Idle", "idle");
+        await speak(warn);
+        return;
+      }
+
+      setStatus("Processing...", "processing");
+
+      try {
+        const aiText = await askOpenAI(spoken);
+        addMessage("ai", aiText, Date.now(), true);
+        await speak(aiText);
+        if (!isSpeaking) {
+          setStatus("Idle", "idle");
+        }
+      } catch (error) {
+        const msg = error && error.message ? error.message : "An unexpected error occurred.";
+        addMessage("system", msg, Date.now(), true);
+        setStatus("Error", "error");
+      }
+    }
+
+    function startListening() {
+      if (!recognition) {
+        addMessage("system", "Speech recognition is not supported. Please open this file in Google Chrome.", Date.now(), true);
+        setStatus("Error", "error");
+        return;
+      }
+
+      if (profileModal.classList.contains("active")) {
+        addMessage("system", "Please complete your profile setup first.", Date.now(), true);
+        return;
+      }
+
+      if (isSpeaking && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+        isSpeaking = false;
+      }
+
+      recognition.start();
+      isListening = true;
+      updateMicUi();
+      setStatus("Listening...", "listening");
+    }
+
+    function stopListening() {
+      if (recognition && isListening) {
+        recognition.stop();
+      }
+      isListening = false;
+      updateMicUi();
+      if (!isSpeaking) {
+        setStatus("Idle", "idle");
+      }
+    }
+
+    function initRecognition() {
+      if (!SpeechRecognition) {
+        micBtn.disabled = true;
+        micBtn.style.opacity = "0.6";
+        micBtn.style.cursor = "not-allowed";
+        addMessage("system", "Web Speech API is unavailable. Use Google Chrome for this app.", Date.now(), true);
+        setStatus("Error", "error");
+        return;
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = "en-US";
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onresult = async function (event) {
+        isListening = false;
+        updateMicUi();
+        const transcript = event.results[0][0].transcript || "";
+        await handleTranscript(transcript);
+      };
+
+      recognition.onerror = function (event) {
+        isListening = false;
+        updateMicUi();
+
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          addMessage("system", "Microphone permission denied. Please allow microphone access in Chrome settings.", Date.now(), true);
+          setStatus("Error", "error");
+          return;
+        }
+
+        if (event.error === "no-speech") {
+          addMessage("system", "No speech detected. Please try again.", Date.now(), true);
+          setStatus("Idle", "idle");
+          return;
+        }
+
+        addMessage("system", "Speech recognition error: " + event.error, Date.now(), true);
+        setStatus("Error", "error");
+      };
+
+      recognition.onend = function () {
+        isListening = false;
+        updateMicUi();
+        if (!isSpeaking) {
+          setStatus("Idle", "idle");
+        }
+      };
+    }
+
+    function loadInitialData() {
+      const storedProfile = safeParse(localStorage.getItem(PROFILE_KEY), null);
+      if (storedProfile && storedProfile.name && storedProfile.level && storedProfile.goal) {
+        userProfile = storedProfile;
+      }
+
+      const storedStats = safeParse(localStorage.getItem(STATS_KEY), null);
+      if (storedStats) {
+        stats = {
+          sessions: Number(storedStats.sessions) || 0,
+          messagesSpoken: Number(storedStats.messagesSpoken) || 0,
+          wordsPracticed: Number(storedStats.wordsPracticed) || 0
+        };
+      }
+
+      stats.sessions += 1;
+      saveStats();
+      renderStats();
+      renderProfileBadge();
+
+      const storedHistory = safeParse(localStorage.getItem(HISTORY_KEY), []);
+      if (Array.isArray(storedHistory)) {
+        chatHistory = storedHistory;
+      }
+
+      clearChatUI();
+      for (const item of chatHistory) {
+        addMessage(item.role, item.text, item.timestamp, false);
+      }
+
+      if (!chatHistory.length) {
+        addMessage("system", "Ready. Enter your API key, tap the mic, and speak in English.", Date.now(), true);
+      }
+
+      if (!storedProfile) {
+        openProfileModal(false);
+      }
+    }
+
+    micBtn.addEventListener("click", function () {
+      if (isListening) {
+        stopListening();
+      } else {
+        startListening();
+      }
+    });
+
+    voiceToggleBtn.addEventListener("click", function () {
+      voiceOutputEnabled = !voiceOutputEnabled;
+      voiceToggleBtn.classList.toggle("off", !voiceOutputEnabled);
+      voiceToggleBtn.textContent = voiceOutputEnabled ? "Voice Output: ON" : "Voice Output: OFF";
+      voiceToggleBtn.setAttribute("aria-pressed", voiceOutputEnabled ? "true" : "false");
+
+      if (!voiceOutputEnabled && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+        isSpeaking = false;
+        if (!isListening) {
+          setStatus("Idle", "idle");
+        }
+      }
+    });
+
+    clearHistoryBtn.addEventListener("click", function () {
+      chatHistory = [];
+      localStorage.removeItem(HISTORY_KEY);
+      clearChatUI();
+      addMessage("system", "Conversation history cleared.", Date.now(), true);
+    });
+
+    editProfileBtn.addEventListener("click", function () {
+      openProfileModal(true);
+    });
+
+    saveProfileBtn.addEventListener("click", function () {
+      const name = profileNameInput.value.trim();
+      const level = profileLevelInput.value;
+      const goal = profileGoalInput.value;
+
+      if (!name) {
+        alert("Please enter your name.");
+        return;
+      }
+
+      userProfile = {
+        name: name,
+        level: level,
+        goal: goal
+      };
+
+      saveProfile();
+      renderProfileBadge();
+      closeProfileModal();
+      addMessage("system", "Profile updated for " + userProfile.name + ".", Date.now(), true);
+    });
+
+    setStatus("Idle", "idle");
+    updateMicUi();
+    loadInitialData();
+    initRecognition();
+  </script>
+</body>
+</html>
